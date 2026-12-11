@@ -1,4 +1,4 @@
-FROM python:3.15.2-alpine
+FROM python:3.16.0a2-alpine
 WORKDIR /opt/airrohr-prometheus-exporter
 
 # we need wget for healthchecks below
