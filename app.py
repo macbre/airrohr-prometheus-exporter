@@ -109,21 +109,38 @@ def data():
     if sensor_id is None or payload is None:
         return 'Bad request / no payload / no X-Sensor header set', 400
 
+    if not isinstance(payload, dict) or not isinstance(payload.get('sensordatavalues'), list):
+        return 'Bad request / no sensordatavalues list in payload', 400
+
     logger.info('Got metrics from "%s" sensor', sensor_id)
+
+    readings = {}
+    for metric in payload['sensordatavalues']:
+        if not isinstance(metric, dict) or 'value_type' not in metric or 'value' not in metric:
+            continue
+        if not isinstance(metric['value_type'], str) or not metric['value_type']:
+            continue
+        # A non-numeric value (e.g. a placeholder for a failed sensor
+        # component) must not be stored: generate_latest() would raise on it
+        # and take /metrics down for every sensor, not just this one.
+        # Skip just that reading and keep the rest of the payload.
+        if isinstance(metric['value'], bool):
+            continue
+        try:
+            float(metric['value'])
+        except (TypeError, ValueError):
+            continue
+        # bme280_temperature: 20.47
+        readings[metric['value_type'].lower()] = metric['value']
 
     # store received metrics
     sensors[sensor_id] = SensorData(
         sensor_id=sensor_id,
         last_read=int(time.time()),
         meta={
-            'software_version': payload.get('software_version', 'unknown')  # NRZ-2020-129
+            'software_version': str(payload.get('software_version', 'unknown'))  # NRZ-2020-129
         },
-        metrics={
-            # bme280_temperature: 20.47
-            str(metric['value_type']).lower(): metric['value']
-            for metric in payload.get('sensordatavalues')
-            if 'value_type' in metric and 'value' in metric
-        }
+        metrics=readings
     )
 
     return 'Metrics received', 201

@@ -44,3 +44,18 @@ def test_sensors_data_collector():
     assert len(info.samples) == 2
     assert info.samples[0].labels == {'sensor_id': 'foo-123', 'software': '1.0.0'}
     assert info.samples[1].labels == {'sensor_id': 'foo-245', 'software': '1.2.0'}
+
+
+def test_collector_skips_non_numeric_values():
+    sensor = SensorData(
+        sensor_id='foo-123',
+        last_read=123456,
+        meta=dict(software_version='1.0.0'),
+        metrics=dict(temp='not-a-number', pressure='1024')
+    )
+
+    collector = SensorsDataCollector(sensors_data=[sensor], prefix='test_airrohr_')
+    metrics = {metric.name: metric for metric in collector.collect()}
+
+    assert metrics['test_airrohr_temp'].samples == []
+    assert metrics['test_airrohr_pressure'].samples[0].value == 1024.0

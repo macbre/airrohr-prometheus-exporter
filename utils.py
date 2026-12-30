@@ -77,6 +77,14 @@ class SensorsDataCollector:
 
             for sensor in self.sensors_data:
                 if (value := sensor.metrics.get(metric_name)) is not None:
+                    # Never let one non-numeric reading break the whole
+                    # exposition for every other sensor.
+                    if isinstance(value, bool):
+                        continue
+                    try:
+                        value = float(value)
+                    except (TypeError, ValueError):
+                        continue
                     metric.add_sample(
                         name=f'{self.prefix}{metric_name}', value=value,
                         timestamp=sensor.last_read, labels={
